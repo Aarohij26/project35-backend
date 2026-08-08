@@ -1,0 +1,20 @@
+const jwt = require('jsonwebtoken');
+
+// Protects routes by requiring a valid JWT in the Authorization header.
+// Usage: Authorization: Bearer <token>
+module.exports = (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.split(' ')[1];
+
+  if (!token) {
+    return res.status(401).json({ error: 'No token provided' });
+  }
+
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    req.user = decoded; // { id, role }
+    next();
+  } catch (err) {
+    return res.status(401).json({ error: 'Invalid or expired token' });
+  }
+};
