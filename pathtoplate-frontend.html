@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>PathToPlate — Fresh Food, Delivered to Your Doorstep</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --forest: #1B4332;
+    --forest-light: #2D6A4F;
+    --sage: #74A892;
+    --cream: #FFFDF9;
+    --cream-dim: #F7F3EA;
+    --orange: #FF7A33;
+    --orange-deep: #E85D2C;
+    --charcoal: #1F2417;
+    --gray: #6B7280;
+    --border: #E8E2D4;
+    --shadow: 0 8px 30px rgba(27,67,50,0.08);
+    --shadow-lg: 0 20px 60px rgba(27,67,50,0.14);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--cream);
+    color: var(--charcoal);
+    line-height: 1.5;
+  }
+  h1, h2, h3, .display { font-family: 'Fraunces', serif; }
+  img { max-width: 100%; display: block; }
+  a { text-decoration: none; color: inherit; }
+  button { font-family: inherit; cursor: pointer; border: none; }
+  input, select, textarea { font-family: inherit; }
+
+  ::selection { background: var(--orange); color: white; }
+
+  /* ---------- Utility ---------- */
+  .container { max-width: 1180px; margin: 0 auto; padding: 0 32px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 14px 28px; border-radius: 100px; font-weight: 600; font-size: 15px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn-primary { background: linear-gradient(135deg, var(--orange), var(--orange-deep)); color: white; box-shadow: 0 8px 24px rgba(255,122,51,0.35); }
+  .btn-primary:hover { box-shadow: 0 12px 32px rgba(255,122,51,0.45); }
+  .btn-outline { background: transparent; border: 1.5px solid var(--forest); color: var(--forest); }
+  .btn-outline:hover { background: var(--forest); color: white; }
+  .btn-dark { background: var(--forest); color: white; }
+  .btn-dark:hover { background: var(--forest-light); }
+  .btn-sm { padding: 9px 18px; font-size: 13px; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .card { background: white; border-radius: 20px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+  .badge { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 4px 12px; border-radius: 100px; }
+
+  .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--orange-deep); margin-bottom: 12px; display: block; }
+
+  .fade-in { animation: fadeIn 0.5s ease both; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; background: var(--forest); color: white;
+    padding: 16px 22px; border-radius: 14px; font-size: 14px; font-weight: 500;
+    box-shadow: var(--shadow-lg); max-width: 320px; z-index: 1000; display: none;
+  }
+  .toast.error { background: #B3401F; }
+  .toast.success { background: var(--forest); }
+
+  /* ---------- Nav ---------- */
+  .navbar {
+    position: sticky; top: 0; z-index: 100; background: rgba(255,253,249,0.92);
+    backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
+  }
+  .navbar .container { display: flex; align-items: center; justify-content: space-between; padding-top: 18px; padding-bottom: 18px; }
+  .logo { font-family: 'Fraunces', serif; font-weight: 700; font-size: 22px; color: var(--forest); display: flex; align-items: center; gap: 8px; }
+  .logo .dot { color: var(--orange); }
+  .nav-links { display: flex; align-items: center; gap: 36px; font-weight: 500; font-size: 15px; color: var(--charcoal); }
+  .nav-links a:hover { color: var(--orange-deep); }
+  .nav-actions { display: flex; align-items: center; gap: 14px; }
+
+  /* ---------- Hero ---------- */
+  .hero { padding: 90px 0 60px; position: relative; overflow: hidden; }
+  .hero-grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 60px; align-items: center; }
+  .hero h1 { font-size: 56px; line-height: 1.05; font-weight: 600; color: var(--forest); letter-spacing: -0.01em; }
+  .hero h1 em { font-style: italic; color: var(--orange-deep); }
+  .hero p.sub { font-size: 18px; color: var(--gray); margin: 22px 0 32px; max-width: 460px; }
+  .hero-ctas { display: flex; gap: 16px; }
+
+  .route-visual { position: relative; height: 420px; }
+  .route-visual svg { width: 100%; height: 100%; }
+  .route-node { fill: white; stroke: var(--forest); stroke-width: 2; }
+  .route-dash { stroke: var(--orange); stroke-width: 3; fill: none; stroke-dasharray: 8 8; animation: dashMove 2s linear infinite; }
+  @keyframes dashMove { to { stroke-dashoffset: -32; } }
+  .route-emoji { font-size: 30px; }
+
+  /* ---------- Categories ---------- */
+  .section { padding: 70px 0; }
+  .section-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 36px; }
+  .section-head h2 { font-size: 32px; color: var(--forest); font-weight: 600; }
+  .cat-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+  .cat-card {
+    background: white; border: 1px solid var(--border); border-radius: 18px; padding: 24px 12px;
+    text-align: center; transition: all 0.25s ease; cursor: pointer;
+  }
+  .cat-card:hover { border-color: var(--orange); transform: translateY(-4px); box-shadow: var(--shadow); }
+  .cat-card .emoji { font-size: 34px; margin-bottom: 10px; }
+  .cat-card .name { font-weight: 600; font-size: 14px; }
+
+  /* ---------- Restaurant cards ---------- */
+  .rest-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .rest-card { overflow: hidden; cursor: pointer; transition: transform 0.25s ease, box-shadow 0.25s ease; }
+  .rest-card:hover { transform: translateY(-6px); box-shadow: var(--shadow-lg); }
+  .rest-img { height: 160px; background: linear-gradient(135deg, var(--sage), var(--forest)); position: relative; display: flex; align-items: center; justify-content: center; font-size: 42px; }
+  .rest-body { padding: 18px 20px; }
+  .rest-body .name { font-family: 'Fraunces', serif; font-weight: 600; font-size: 18px; margin-bottom: 4px; }
+  .rest-meta { display: flex; gap: 12px; font-size: 13px; color: var(--gray); margin-top: 8px; align-items: center; }
+  .rating { color: var(--orange-deep); font-weight: 700; }
+
+  /* ---------- How it works ---------- */
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+  .step { text-align: center; }
+  .step-num { font-family: 'Fraunces', serif; font-size: 40px; color: var(--sage); font-weight: 600; margin-bottom: 10px; }
+  .step h3 { font-size: 17px; margin-bottom: 6px; }
+  .step p { font-size: 14px; color: var(--gray); }
+
+  /* ---------- Testimonials ---------- */
+  .testi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .testi-card { padding: 28px; }
+  .testi-quote { font-style: italic; color: var(--charcoal); margin-bottom: 16px; font-size: 15px; }
+  .testi-who { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--orange); display:flex; align-items:center; justify-content:center; color:white; font-weight:700; font-size:14px; }
+
+  /* ---------- Footer ---------- */
+  footer { background: var(--forest); color: rgba(255,255,255,0.85); padding: 56px 0 28px; margin-top: 40px; }
+  .footer-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px; margin-bottom: 40px; }
+  footer h4 { color: white; font-size: 15px; margin-bottom: 16px; }
+  footer .logo { color: white; }
+  footer a { color: rgba(255,255,255,0.75); font-size: 14px; display: block; margin-bottom: 10px; }
+  footer a:hover { color: var(--orange); }
+  .footer-bottom { border-top: 1px solid rgba(255,255,255,0.15); padding-top: 24px; font-size: 13px; color: rgba(255,255,255,0.6); display: flex; justify-content: space-between; }
+  .social-row { display: flex; gap: 12px; margin-top: 8px; }
+  .social-row span { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center; font-size: 15px; }
+
+  /* ---------- Auth pages ---------- */
+  .auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 40px 20px; background: radial-gradient(circle at 20% 20%, rgba(116,168,146,0.15), transparent 50%), radial-gradient(circle at 80% 80%, rgba(255,122,51,0.12), transparent 50%), var(--cream); }
+  .auth-card {
+    width: 100%; max-width: 440px; background: rgba(255,255,255,0.75); backdrop-filter: blur(16px);
+    border: 1px solid rgba(255,255,255,0.6); border-radius: 24px; padding: 44px 40px; box-shadow: var(--shadow-lg);
+  }
+  .auth-card .logo { justify-content: center; margin-bottom: 8px; }
+  .auth-title { text-align: center; font-size: 26px; color: var(--forest); margin-bottom: 6px; }
+  .auth-sub { text-align: center; color: var(--gray); font-size: 14px; margin-bottom: 28px; }
+  .field { margin-bottom: 16px; }
+  .field label { font-size: 13px; font-weight: 600; color: var(--charcoal); display: block; margin-bottom: 6px; }
+  .field input, .field select {
+    width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--border);
+    background: white; font-size: 14px; transition: border-color 0.2s ease;
+  }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--orange); }
+  .field-error { border-color: #E85D2C !important; }
+  .field-error-msg { color: #B3401F; font-size: 12px; margin-top: 4px; }
+  .row-check { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 20px; color: var(--gray); }
+  .row-check label { display: flex; align-items: center; gap: 6px; }
+  .auth-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: var(--gray); font-size: 13px; }
+  .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .google-btn {
+    width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid var(--border); background: white;
+    display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; font-size: 14px;
+  }
+  .role-select { display: flex; gap: 10px; }
+  .role-opt {
+    flex: 1; border: 1.5px solid var(--border); border-radius: 12px; padding: 14px; text-align: center;
+    cursor: pointer; font-size: 13px; font-weight: 600; transition: all 0.2s ease;
+  }
+  .role-opt.selected { border-color: var(--orange); background: rgba(255,122,51,0.08); color: var(--orange-deep); }
+  .auth-switch { text-align: center; margin-top: 22px; font-size: 14px; color: var(--gray); }
+  .auth-switch a { color: var(--orange-deep); font-weight: 600; }
+
+  /* ---------- App shell (dashboards) ---------- */
+  .app-header {
+    background: white; border-bottom: 1px solid var(--border); padding: 14px 0; position: sticky; top: 0; z-index: 50;
+  }
+  .app-header .container { display: flex; align-items: center; justify-content: space-between; }
+  .app-nav { display: flex; gap: 4px; }
+  .app-nav button {
+    background: transparent; color: var(--gray); padding: 9px 18px; border-radius: 100px; font-weight: 600; font-size: 14px;
+  }
+  .app-nav button.active { background: var(--forest); color: white; }
+  .app-nav button:hover:not(.active) { background: var(--cream-dim); color: var(--charcoal); }
+  .icon-btn { position: relative; width: 42px; height: 42px; border-radius: 50%; background: var(--cream-dim); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .cart-count { position: absolute; top: -4px; right: -4px; background: var(--orange); color: white; font-size: 10px; font-weight: 700; width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .user-chip { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+
+  .app-main { max-width: 1100px; margin: 0 auto; padding: 36px 32px 80px; }
+  .search-bar { display: flex; gap: 10px; margin-bottom: 28px; }
+  .search-bar input { flex: 1; padding: 14px 18px; border-radius: 14px; border: 1.5px solid var(--border); font-size: 15px; }
+  .search-bar input:focus { outline: none; border-color: var(--orange); }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--gray); }
+  .empty-state .emoji { font-size: 44px; margin-bottom: 12px; }
+
+  /* ---------- Menu / cart ---------- */
+  .menu-item-card { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--border); }
+  .menu-item-card:last-child { border-bottom: none; }
+  .veg-badge { width: 16px; height: 16px; border: 1.5px solid #2D8C4E; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; margin-right: 8px; }
+  .veg-badge::after { content: ''; width: 8px; height: 8px; background: #2D8C4E; border-radius: 50%; }
+  .qty-control { display: flex; align-items: center; gap: 12px; }
+  .qty-btn { width: 30px; height: 30px; border-radius: 50%; background: var(--cream-dim); font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+  .qty-btn:hover { background: var(--orange); color: white; }
+
+  .cart-drawer {
+    position: fixed; top: 0; right: 0; height: 100vh; width: 400px; background: white; box-shadow: -10px 0 40px rgba(0,0,0,0.15);
+    z-index: 200; transform: translateX(100%); transition: transform 0.3s ease; display: flex; flex-direction: column;
+  }
+  .cart-drawer.open { transform: translateX(0); }
+  .cart-drawer-head { padding: 22px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .cart-drawer-body { flex: 1; overflow-y: auto; padding: 10px 24px; }
+  .cart-drawer-foot { padding: 22px 24px; border-top: 1px solid var(--border); }
+  .cart-line { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; }
+  .overlay { position: fixed; inset: 0; background: rgba(27,67,50,0.3); z-index: 199; display: none; }
+  .overlay.open { display: block; }
+
+  /* ---------- Order tracking ---------- */
+  .track-path { position: relative; padding: 40px 20px; }
+  .track-line { position: absolute; top: 60px; left: 40px; right: 40px; height: 3px; background: var(--border); z-index: 0; }
+  .track-line-fill { position: absolute; top: 60px; left: 40px; height: 3px; background: var(--orange); z-index: 1; transition: width 0.5s ease; }
+  .track-steps { display: flex; justify-content: space-between; position: relative; z-index: 2; }
+  .track-step { text-align: center; width: 100px; }
+  .track-dot { width: 44px; height: 44px; border-radius: 50%; background: white; border: 3px solid var(--border); display: flex; align-items: center; justify-content: center; margin: 0 auto 10px; font-size: 18px; }
+  .track-dot.done { border-color: var(--orange); background: var(--orange); color: white; }
+  .track-dot.current { border-color: var(--orange); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,122,51,0.4); } 50% { box-shadow: 0 0 0 8px rgba(255,122,51,0); } }
+  .track-label { font-size: 12px; font-weight: 600; color: var(--gray); }
+  .track-label.active-label { color: var(--forest); }
+
+  /* ---------- Restaurant dashboard ---------- */
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-bottom: 32px; }
+  .stat-card { padding: 22px; }
+  .stat-card .label { font-size: 13px; color: var(--gray); margin-bottom: 6px; }
+  .stat-card .value { font-family: 'Fraunces', serif; font-size: 30px; color: var(--forest); font-weight: 600; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .status-pill { font-size: 11px; font-weight: 700; padding: 4px 12px; border-radius: 100px; text-transform: capitalize; }
+  .status-placed { background: #EEE; color: #555; }
+  .status-accepted { background: #DCEEF7; color: #1D6FA5; }
+  .status-preparing { background: #FBEBD0; color: #A56A1D; }
+  .status-out_for_delivery { background: #D6EEE4; color: #1B7A54; }
+  .status-delivered { background: #DDF0D8; color: #2D6A2D; }
+  .status-cancelled { background: #F7D9D3; color: #B3401F; }
+
+  .config-bar { background: var(--forest); color: rgba(255,255,255,0.7); padding: 6px 24px; font-size: 12px; display: flex; gap: 10px; align-items: center; }
+  .config-bar input { padding: 4px 10px; border-radius: 6px; border: none; font-size: 12px; width: 220px; }
+
+  @media (max-width: 900px) {
+    .hero-grid { grid-template-columns: 1fr; }
+    .route-visual { display: none; }
+    .cat-grid { grid-template-columns: repeat(3, 1fr); }
+    .rest-grid, .steps, .testi-grid { grid-template-columns: 1fr; }
+    .footer-grid { grid-template-columns: 1fr 1fr; }
+    .nav-links { display: none; }
+    .stat-grid { grid-template-columns: 1fr 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+    .cart-drawer { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="config-bar">
+  API base URL: <input id="apiBaseInput" value="http://15.252.137.162:5000/api">
+  <button class="btn btn-sm btn-dark" onclick="setApiBase()" style="padding:4px 12px;">Set</button>
+  <span id="apiStatus"></span>
+</div>
+
+<div id="root"></div>
+<div class="toast" id="toast"></div>
+<div class="overlay" id="overlay" onclick="closeCart()"></div>
+
+<script>
+/* =========================================================
+   PathToPlate — state, API layer, and view router
+   ========================================================= */
+let API_BASE = 'http://15.252.137.162:5000/api';
+let state = {
+  token: null,
+  user: null,
+  page: 'landing',          // landing | login | signup | browse | menu | orders | dashboard | tracking | profile
+  restaurants: [],
+  currentRestaurant: null,
+  menuItems: [],
+  cart: {},
+  cartOpen: false,
+  myOrders: [],
+  restaurantOrders: [],
+  myRestaurant: null,
+  trackingOrder: null,
+  authRole: 'customer',
+};
+
+function setApiBase() {
+  API_BASE = document.getElementById('apiBaseInput').value.trim();
+  checkHealth();
+}
+async function checkHealth() {
+  const el = document.getElementById('apiStatus');
+  try {
+    const res = await fetch(API_BASE.replace(/\/api$/, '') + '/health');
+    el.textContent = res.ok ? '✓ connected' : '✗ unreachable';
+    el.style.color = res.ok ? '#8ee0a0' : '#f0a8a8';
+  } catch (e) {
+    el.textContent = '✗ unreachable';
+    el.style.color = '#f0a8a8';
+  }
+}
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast ' + type;
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, 3200);
+}
+async function api(path, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+  const res = await fetch(API_BASE + path, { ...options, headers });
+  let data; try { data = await res.json(); } catch (e) { data = {}; }
+  if (!res.ok) throw new Error(data.error || 'Request failed (' + res.status + ')');
+  return data;
+}
+
+/* ---------- Auth ---------- */
+async function doSignup(name, email, phone, password, confirm, role) {
+  const errs = {};
+  if (!name.trim()) errs.name = 'Full name is required';
+  if (!/^\S+@\S+\.\S+$/.test(email)) errs.email = 'Enter a valid email';
+  if (password.length < 6) errs.password = 'Password must be at least 6 characters';
+  if (password !== confirm) errs.confirm = "Passwords don't match";
+  if (Object.keys(errs).length) { renderSignup(errs); return; }
+  try {
+    await api('/auth/signup', { method: 'POST', body: JSON.stringify({ name, email, password, role }) });
+    showToast('Account created — please log in');
+    state.page = 'login';
+    render();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+async function doLogin(email, password) {
+  try {
+    const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+    state.token = data.token;
+    state.user = data.user;
+    showToast('Welcome back, ' + data.user.name);
+    if (data.user.role === 'restaurant') { state.page = 'dashboard'; loadOwnerData(); }
+    else { state.page = 'browse'; loadRestaurants(); }
+    render();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+function logout() {
+  state.token = null; state.user = null; state.page = 'landing';
+  state.cart = {}; state.myOrders = []; state.restaurantOrders = []; state.myRestaurant = null;
+  render();
+}
+
+/* ---------- Customer flows ---------- */
+async function loadRestaurants() {
+  try { state.restaurants = await api('/restaurants'); render(); } catch (e) { showToast(e.message, 'error'); }
+}
+async function openRestaurant(r) {
+  state.currentRestaurant = r; state.cart = {};
+  try {
+    state.menuItems = await api('/menu/restaurant/' + r.id);
+    state.page = 'menu'; render();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+function addToCart(id) { state.cart[id] = (state.cart[id] || 0) + 1; render(); }
+function decCart(id) { if (!state.cart[id]) return; state.cart[id]--; if (state.cart[id] <= 0) delete state.cart[id]; render(); }
+function cartCount() { return Object.values(state.cart).reduce((a,b)=>a+b,0); }
+function cartTotal() {
+  let t = 0;
+  for (const [id, qty] of Object.entries(state.cart)) {
+    const item = state.menuItems.find(m => m.id === id);
+    if (item) t += item.price * qty;
+  }
+  return t;
+}
+function toggleCart() { state.cartOpen = !state.cartOpen; render(); }
+function closeCart() { state.cartOpen = false; render(); }
+
+async function placeOrder() {
+  const address = document.getElementById('checkoutAddress')?.value.trim();
+  if (!address) { showToast('Enter a delivery address', 'error'); return; }
+  if (cartCount() === 0) { showToast('Your cart is empty', 'error'); return; }
+  const items = Object.entries(state.cart).map(([menuItemId, quantity]) => ({ menuItemId, quantity }));
+  try {
+    const res = await api('/orders', { method: 'POST', body: JSON.stringify({ restaurantId: state.currentRestaurant.id, deliveryAddress: address, items }) });
+    showToast('Order placed!');
+    state.cart = {}; state.cartOpen = false;
+    state.trackingOrder = res.order;
+    state.page = 'tracking';
+    render();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+async function loadMyOrders() {
+  try { state.myOrders = await api('/orders/mine'); render(); } catch (e) { showToast(e.message, 'error'); }
+}
+function viewTracking(order) { state.trackingOrder = order; state.page = 'tracking'; render(); }
+
+/* ---------- Owner flows ---------- */
+async function loadOwnerData() {
+  try {
+    const all = await api('/restaurants');
+    state.myRestaurant = all.find(r => r.ownerId === state.user.id) || null;
+    if (state.myRestaurant) {
+      state.menuItems = await api('/menu/restaurant/' + state.myRestaurant.id);
+      state.restaurantOrders = await api('/orders/restaurant/' + state.myRestaurant.id);
+    }
+    render();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+async function createRestaurant(name, address, cuisine) {
+  if (!name.trim()) { showToast('Restaurant name required', 'error'); return; }
+  try {
+    state.myRestaurant = await api('/restaurants', { method: 'POST', body: JSON.stringify({ name, address, cuisineType: cuisine }) });
+    showToast('Restaurant created');
+    render();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+async function addMenuItem(name, price, desc) {
+  if (!name.trim()) { showToast('Dish name is required', 'error'); return; }
+  if (!price || isNaN(parseFloat(price)) || parseFloat(price) <= 0) { showToast('Enter a valid price', 'error'); return; }
+  try {
+    await api('/menu', { method: 'POST', body: JSON.stringify({ name, price: parseFloat(price), description: desc, restaurantId: state.myRestaurant.id }) });
+    showToast('Menu item added');
+    state.menuItems = await api('/menu/restaurant/' + state.myRestaurant.id);
+    render();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+const NEXT_STATUS = { placed:['accepted','cancelled'], accepted:['preparing','cancelled'], preparing:['out_for_delivery','cancelled'], out_for_delivery:['delivered'], delivered:[], cancelled:[] };
+async function updateStatus(id, status) {
+  try {
+    await api('/orders/' + id + '/status', { method: 'PUT', body: JSON.stringify({ status }) });
+    showToast('Order marked ' + status.replace(/_/g,' '));
+    state.restaurantOrders = await api('/orders/restaurant/' + state.myRestaurant.id);
+    render();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+/* ---------- Polling (typing-safe) ---------- */
+let pollTimer = null;
+function startPolling() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    if (!state.user) return;
+    const active = document.activeElement;
+    const typing = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
+    if (typing) return;
+    try {
+      if (state.page === 'orders') { state.myOrders = await api('/orders/mine'); render(); }
+      else if (state.page === 'tracking' && state.trackingOrder) {
+        const fresh = await api('/orders/mine');
+        const updated = fresh.find(o => o.id === state.trackingOrder.id);
+        if (updated) { state.trackingOrder = updated; state.myOrders = fresh; render(); }
+      }
+      else if (state.page === 'dashboard' && state.myRestaurant) { state.restaurantOrders = await api('/orders/restaurant/' + state.myRestaurant.id); render(); }
+    } catch (e) {}
+  }, 5000);
+}
+
+/* =========================================================
+   RENDER
+   ========================================================= */
+function nav(page) {
+  state.page = page;
+  if (page === 'browse') loadRestaurants();
+  if (page === 'orders') loadMyOrders();
+  if (page === 'dashboard') loadOwnerData();
+  render();
+}
+
+function render() {
+  const root = document.getElementById('root');
+  let html = '';
+  if (state.page === 'landing') html = landingPage();
+  else if (state.page === 'login') html = authShell(loginForm());
+  else if (state.page === 'signup') html = authShell(signupForm());
+  else html = appShell();
+  root.innerHTML = html;
+  attachDynamicHandlers();
+}
+
+/* ---------- Landing ---------- */
+function landingPage() {
+  return `
+  <header class="navbar">
+    <div class="container">
+      <div class="logo">PathToPlate<span class="dot">.</span></div>
+      <div class="nav-links">
+        <a href="#home">Home</a>
+        <a href="#about">About</a>
+        <a href="#contact">Contact</a>
+      </div>
+      <div class="nav-actions">
+        <button class="btn btn-outline btn-sm" onclick="nav('login')">Login</button>
+        <button class="btn btn-primary btn-sm" onclick="nav('signup')">Sign Up</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero fade-in" id="home">
+    <div class="container hero-grid">
+      <div>
+        <span class="eyebrow">Now delivering across your city</span>
+        <h1>Fresh food,<br><em>delivered</em> to<br>your doorstep.</h1>
+        <p class="sub">Order from the restaurants you love, track every step from kitchen to door, and taste the difference of food made to arrive fresh.</p>
+        <div class="hero-ctas">
+          <button class="btn btn-primary" onclick="nav('signup')">Get Started</button>
+          <button class="btn btn-outline" onclick="nav('login')">Explore Restaurants</button>
+        </div>
+      </div>
+      <div class="route-visual">
+        <svg viewBox="0 0 300 420">
+          <circle class="route-node" cx="60" cy="50" r="26"/>
+          <text x="60" y="58" text-anchor="middle" font-size="24">🍳</text>
+          <path class="route-dash" d="M60 76 C 60 160, 240 140, 200 230 S 140 340, 150 380"/>
+          <circle class="route-node" cx="150" cy="390" r="26"/>
+          <text x="150" y="398" text-anchor="middle" font-size="22">🍽️</text>
+          <circle class="route-node" cx="215" cy="150" r="18" opacity="0.85"/>
+          <text x="215" y="156" text-anchor="middle" font-size="16">🛵</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head"><h2>Featured Categories</h2></div>
+      <div class="cat-grid">
+        ${['🍕 Pizza','🍔 Burgers','🍛 Indian','🥡 Chinese','🍰 Desserts','🥤 Drinks'].map(c => {
+          const [emoji, name] = c.split(' ');
+          return `<div class="cat-card"><div class="emoji">${emoji}</div><div class="name">${name}</div></div>`;
+        }).join('')}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="background:var(--cream-dim);" id="about">
+    <div class="container">
+      <div class="section-head">
+        <h2>Popular Restaurants</h2>
+        <button class="btn btn-outline btn-sm" onclick="nav('login')">View all</button>
+      </div>
+      <div class="rest-grid">
+        ${[['🍜','Golden Wok','Chinese · 4.6','25–30 min','₹₹'],['🍕','Bella Napoli','Italian · 4.8','20–25 min','₹₹₹'],['🍛','Spice Route','Indian · 4.7','30–35 min','₹₹']].map(([emoji,name,meta,time,price]) => `
+          <div class="card rest-card" onclick="nav('login')">
+            <div class="rest-img">${emoji}</div>
+            <div class="rest-body">
+              <div class="name">${name}</div>
+              <div class="rest-meta"><span class="rating">★ ${meta.split('· ')[1]}</span><span>${meta.split(' ·')[0]}</span></div>
+              <div class="rest-meta"><span>⏱ ${time}</span><span>${price}</span></div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head"><h2>How It Works</h2></div>
+      <div class="steps">
+        ${[['1','Sign Up','Create your free account in under a minute.'],['2','Browse Restaurants','Explore menus from the best kitchens nearby.'],['3','Place Your Order','Build your cart and check out securely.'],['4','Track Delivery','Watch your order move from kitchen to door.']].map(([n,t,d]) => `
+          <div class="step"><div class="step-num">${n}</div><h3>${t}</h3><p>${d}</p></div>
+        `).join('')}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="background:var(--cream-dim);">
+    <div class="container">
+      <div class="section-head"><h2>What people are saying</h2></div>
+      <div class="testi-grid">
+        ${[['A','Aarohi S.','Order arrived faster than the estimate, and everything was still hot. My go-to app now.'],['R','Rohan K.','Tracking actually shows real progress, not just a spinning wheel. Love the transparency.'],['M','Meera P.','Clean design, easy checkout, and the restaurant selection near me is genuinely great.']].map(([i,name,quote]) => `
+          <div class="card testi-card">
+            <p class="testi-quote">"${quote}"</p>
+            <div class="testi-who"><div class="avatar">${i}</div><strong style="font-size:14px;">${name}</strong></div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  </section>
+
+  <footer id="contact">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="logo">PathToPlate<span class="dot">.</span></div>
+          <p style="margin-top:14px; font-size:14px; max-width:280px; color:rgba(255,255,255,0.7);">Fresh food, delivered with care — from kitchens you trust to a door near you.</p>
+          <div class="social-row"><span>𝕏</span><span>in</span><span>ig</span></div>
+        </div>
+        <div><h4>Company</h4><a href="#about">About</a><a href="#">Careers</a><a href="#">Blog</a></div>
+        <div><h4>Support</h4><a href="#contact">Contact</a><a href="#">Help Center</a><a href="#">Safety</a></div>
+        <div><h4>Get the app</h4><a href="#">iOS</a><a href="#">Android</a></div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 PathToPlate. All rights reserved.</span>
+        <span>Made for food lovers everywhere.</span>
+      </div>
+    </div>
+  </footer>
+  `;
+}
+
+/* ---------- Auth shell ---------- */
+function authShell(inner) {
+  return `<div class="auth-wrap"><div class="auth-card fade-in">${inner}</div></div>`;
+}
+function loginForm() {
+  return `
+    <div class="logo">PathToPlate<span class="dot">.</span></div>
+    <h2 class="auth-title" style="margin-top:18px;">Welcome back</h2>
+    <p class="auth-sub">Log in to continue to your account</p>
+    <div class="field"><label>Email</label><input id="liEmail" type="email" placeholder="you@example.com"></div>
+    <div class="field"><label>Password</label><input id="liPassword" type="password" placeholder="••••••••"></div>
+    <div class="row-check">
+      <label><input type="checkbox"> Remember me</label>
+      <a href="#" style="color:var(--orange-deep); font-weight:600;">Forgot password?</a>
+    </div>
+    <button class="btn btn-primary" style="width:100%;" onclick="doLogin(document.getElementById('liEmail').value, document.getElementById('liPassword').value)">Login</button>
+    <div class="auth-divider">or</div>
+    <button class="google-btn"><span>🔵</span> Continue with Google</button>
+    <p class="auth-switch">Don't have an account? <a href="#" onclick="nav('signup')">Sign up</a></p>
+  `;
+}
+function signupForm(errs = {}) {
+  const e = (k) => errs[k] ? `<div class="field-error-msg">${errs[k]}</div>` : '';
+  const c = (k) => errs[k] ? 'field-error' : '';
+  return `
+    <div class="logo">PathToPlate<span class="dot">.</span></div>
+    <h2 class="auth-title" style="margin-top:18px;">Create your account</h2>
+    <p class="auth-sub">Join PathToPlate in under a minute</p>
+    <div class="field"><label>Full Name</label><input id="suName" class="${c('name')}" placeholder="Jane Doe">${e('name')}</div>
+    <div class="field"><label>Email</label><input id="suEmail" type="email" class="${c('email')}" placeholder="you@example.com">${e('email')}</div>
+    <div class="field"><label>Phone Number</label><input id="suPhone" placeholder="+91 98765 43210"></div>
+    <div class="field"><label>Password</label><input id="suPassword" type="password" class="${c('password')}" placeholder="At least 6 characters">${e('password')}</div>
+    <div class="field"><label>Confirm Password</label><input id="suConfirm" type="password" class="${c('confirm')}" placeholder="Re-enter password">${e('confirm')}</div>
+    <div class="field">
+      <label>I am a</label>
+      <div class="role-select">
+        <div class="role-opt ${state.authRole==='customer'?'selected':''}" onclick="state.authRole='customer'; render();">Customer</div>
+        <div class="role-opt ${state.authRole==='restaurant'?'selected':''}" onclick="state.authRole='restaurant'; render();">Restaurant Owner</div>
+      </div>
+    </div>
+    <button class="btn btn-primary" style="width:100%; margin-top:6px;" onclick="doSignup(document.getElementById('suName').value, document.getElementById('suEmail').value, document.getElementById('suPhone').value, document.getElementById('suPassword').value, document.getElementById('suConfirm').value, state.authRole)">Sign Up</button>
+    <p class="auth-switch">Already have an account? <a href="#" onclick="nav('login')">Log in</a></p>
+  `;
+}
+function renderSignup(errs) {
+  document.getElementById('root').innerHTML = authShell(signupForm(errs));
+}
+
+/* ---------- App shell (post-auth) ---------- */
+function appShell() {
+  const role = state.user?.role;
+  return `
+  <header class="app-header">
+    <div class="container">
+      <div class="logo" style="cursor:pointer;" onclick="nav(role==='restaurant'?'dashboard':'browse')">PathToPlate<span class="dot">.</span></div>
+      <div class="app-nav">
+        ${role === 'restaurant' ? `
+          <button class="${state.page==='dashboard'?'active':''}" onclick="nav('dashboard')">Dashboard</button>
+        ` : `
+          <button class="${state.page==='browse'?'active':''}" onclick="nav('browse')">Restaurants</button>
+          <button class="${state.page==='orders'?'active':''}" onclick="nav('orders')">Orders</button>
+          <button class="${state.page==='profile'?'active':''}" onclick="nav('profile')">Profile</button>
+        `}
+      </div>
+      <div style="display:flex; align-items:center; gap:14px;">
+        ${role !== 'restaurant' ? `
+          <div class="icon-btn" onclick="toggleCart()">🛒 ${cartCount() > 0 ? `<span class="cart-count">${cartCount()}</span>` : ''}</div>
+        ` : ''}
+        <div class="user-chip"><div class="avatar" style="width:34px;height:34px;font-size:13px;">${(state.user?.name||'U')[0]}</div> ${state.user?.name}</div>
+        <button class="btn btn-outline btn-sm" onclick="logout()">Logout</button>
+      </div>
+    </div>
+  </header>
+  <main class="app-main fade-in">
+    ${pageBody(role)}
+  </main>
+  ${role !== 'restaurant' ? cartDrawer() : ''}
+  `;
+}
+
+function pageBody(role) {
+  if (role === 'restaurant') {
+    if (state.page === 'tracking') return trackingView(true);
+    return dashboardView();
+  }
+  if (state.page === 'browse') return browseView();
+  if (state.page === 'menu') return menuView();
+  if (state.page === 'orders') return ordersView();
+  if (state.page === 'tracking') return trackingView(false);
+  if (state.page === 'profile') return profileView();
+  return browseView();
+}
+
+/* ---------- Customer: browse ---------- */
+function browseView() {
+  if (!state.restaurants.length) {
+    return `<div class="empty-state"><div class="emoji">🍽️</div><h3>No restaurants yet</h3><p>Check back soon, or ask a restaurant owner to join PathToPlate.</p></div>`;
+  }
+  return `
+    <div class="search-bar"><input placeholder="Search restaurants or cuisines..."></div>
+    <div class="rest-grid">
+      ${state.restaurants.map(r => `
+        <div class="card rest-card" onclick='openRestaurant(${JSON.stringify(r).replace(/'/g,"&apos;")})'>
+          <div class="rest-img">🍴</div>
+          <div class="rest-body">
+            <div class="name">${r.name}</div>
+            <div class="rest-meta"><span class="rating">★ 4.6</span><span>${r.cuisineType || 'Multi-cuisine'}</span></div>
+            <div class="rest-meta"><span>⏱ 25–30 min</span><span>${r.address || ''}</span></div>
+            <button class="btn btn-dark btn-sm" style="width:100%; margin-top:14px;">View Menu</button>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+/* ---------- Customer: menu ---------- */
+function menuView() {
+  const r = state.currentRestaurant;
+  return `
+    <button class="btn btn-outline btn-sm" onclick="nav('browse')" style="margin-bottom:20px;">← Back to restaurants</button>
+    <div class="card" style="padding:26px; margin-bottom:24px;">
+      <h2 class="display" style="color:var(--forest); font-size:26px;">${r.name}</h2>
+      <div class="rest-meta"><span class="rating">★ 4.6</span><span>${r.cuisineType || ''}</span><span>${r.address || ''}</span></div>
+    </div>
+    <div class="card">
+      ${state.menuItems.length === 0 ? `<div class="empty-state"><div class="emoji">🍳</div><p>No menu items yet.</p></div>` :
+        state.menuItems.map(m => `
+          <div class="menu-item-card">
+            <div>
+              <div style="display:flex; align-items:center; font-weight:600; font-size:15px;"><span class="veg-badge"></span>${m.name}</div>
+              <div style="font-size:13px; color:var(--gray); margin-top:4px;">${m.description || ''}</div>
+              <div style="font-weight:700; color:var(--orange-deep); margin-top:6px;">₹${m.price}</div>
+            </div>
+            <div class="qty-control">
+              <div class="qty-btn" onclick="decCart('${m.id}')">−</div>
+              <span style="min-width:16px; text-align:center;">${state.cart[m.id]||0}</span>
+              <div class="qty-btn" onclick="addToCart('${m.id}')">+</div>
+            </div>
+          </div>
+        `).join('')
+      }
+    </div>
+  `;
+}
+
+/* ---------- Cart drawer ---------- */
+function cartDrawer() {
+  const items = Object.entries(state.cart).map(([id, qty]) => {
+    const item = state.menuItems.find(m => m.id === id);
+    return item ? { ...item, qty } : null;
+  }).filter(Boolean);
+  return `
+  <div class="overlay ${state.cartOpen?'open':''}" onclick="closeCart()"></div>
+  <div class="cart-drawer ${state.cartOpen?'open':''}">
+    <div class="cart-drawer-head">
+      <h3 class="display" style="color:var(--forest);">Your Cart</h3>
+      <button class="icon-btn" onclick="closeCart()" style="width:34px;height:34px;">✕</button>
+    </div>
+    <div class="cart-drawer-body">
+      ${items.length === 0 ? `<div class="empty-state"><div class="emoji">🛒</div><p>Your cart is empty</p></div>` :
+        items.map(i => `
+          <div class="menu-item-card" style="padding:14px 0;">
+            <div><div style="font-weight:600; font-size:14px;">${i.name}</div><div style="font-size:12px; color:var(--gray);">₹${i.price} × ${i.qty}</div></div>
+            <div class="qty-control">
+              <div class="qty-btn" onclick="decCart('${i.id}')">−</div>
+              <span>${i.qty}</span>
+              <div class="qty-btn" onclick="addToCart('${i.id}')">+</div>
+            </div>
+          </div>
+        `).join('')
+      }
+    </div>
+    ${items.length > 0 ? `
+      <div class="cart-drawer-foot">
+        <div class="field"><label>Delivery Address</label><input id="checkoutAddress" placeholder="Enter your address"></div>
+        <div class="cart-line"><span>Subtotal</span><span>₹${cartTotal().toFixed(2)}</span></div>
+        <div class="cart-line"><span>Delivery fee</span><span>₹25.00</span></div>
+        <div class="cart-line" style="font-weight:700; font-size:16px; border-top:1px solid var(--border); padding-top:10px; margin-top:6px;"><span>Total</span><span>₹${(cartTotal()+25).toFixed(2)}</span></div>
+        <button class="btn btn-primary" style="width:100%; margin-top:14px;" onclick="placeOrder()">Checkout</button>
+      </div>
+    ` : ''}
+  </div>
+  `;
+}
+
+/* ---------- Customer: orders ---------- */
+function ordersView() {
+  if (!state.myOrders.length) {
+    return `<div class="empty-state"><div class="emoji">📦</div><h3>No orders yet</h3><p>Go browse a restaurant to place your first order.</p></div>`;
+  }
+  return `
+    <h2 class="display" style="color:var(--forest); margin-bottom:18px;">My Orders</h2>
+    <div class="card">
+      ${state.myOrders.map(o => `
+        <div class="menu-item-card" style="cursor:pointer;" onclick='viewTracking(${JSON.stringify(o).replace(/'/g,"&apos;")})'>
+          <div>
+            <div style="font-weight:600;">${o.restaurant ? o.restaurant.name : 'Order'} — ₹${o.totalAmount}</div>
+            <div style="font-size:12px; color:var(--gray); margin-top:4px;">${new Date(o.createdAt).toLocaleString()}</div>
+          </div>
+          <span class="status-pill status-${o.status}">${o.status.replace(/_/g,' ')}</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+/* ---------- Order tracking ---------- */
+const TRACK_STAGES = ['placed','accepted','preparing','out_for_delivery','delivered'];
+const TRACK_ICONS = { placed:'📝', accepted:'✅', preparing:'👨‍🍳', out_for_delivery:'🛵', delivered:'🎉' };
+function trackingView(isOwner) {
+  const o = state.trackingOrder;
+  if (!o) return `<div class="empty-state"><div class="emoji">📍</div><p>No order selected.</p></div>`;
+  const idx = TRACK_STAGES.indexOf(o.status);
+  const cancelled = o.status === 'cancelled';
+  const fillPct = cancelled ? 0 : (idx / (TRACK_STAGES.length - 1)) * 100;
+  return `
+    <button class="btn btn-outline btn-sm" onclick="nav(${isOwner?"'dashboard'":"'orders'"})" style="margin-bottom:20px;">← Back</button>
+    <div class="card" style="padding:32px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h2 class="display" style="color:var(--forest); font-size:24px;">Order Tracking</h2>
+        <span class="status-pill status-${o.status}" style="font-size:13px;">${o.status.replace(/_/g,' ')}</span>
+      </div>
+      <p style="color:var(--gray); font-size:14px; margin-bottom:20px;">Delivering to: ${o.deliveryAddress || '—'} · Total ₹${o.totalAmount}</p>
+
+      ${cancelled ? `<div class="empty-state"><div class="emoji">✕</div><p>This order was cancelled.</p></div>` : `
+      <div class="track-path">
+        <div class="track-line"></div>
+        <div class="track-line-fill" style="width:${fillPct}%;"></div>
+        <div class="track-steps">
+          ${TRACK_STAGES.map((s, i) => `
+            <div class="track-step">
+              <div class="track-dot ${i < idx ? 'done' : i === idx ? 'current' : ''}">${i <= idx ? TRACK_ICONS[s] : ''}</div>
+              <div class="track-label ${i <= idx ? 'active-label' : ''}">${s.replace(/_/g,' ')}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      `}
+    </div>
+  `;
+}
+
+/* ---------- Profile ---------- */
+function profileView() {
+  return `
+    <div class="card" style="padding:36px; max-width:560px; margin:0 auto;">
+      <div style="text-align:center; margin-bottom:24px;">
+        <div class="avatar" style="width:72px; height:72px; font-size:28px; margin:0 auto 14px;">${(state.user?.name||'U')[0]}</div>
+        <h2 class="display" style="color:var(--forest);">${state.user?.name}</h2>
+        <p style="color:var(--gray); font-size:14px;">${state.user?.email}</p>
+      </div>
+      <div class="field"><label>Role</label><input value="${state.user?.role}" disabled></div>
+      <div class="field"><label>Delivery Address</label><input placeholder="Add a saved address"></div>
+      <button class="btn btn-primary" style="width:100%; margin-top:10px;" onclick="nav('orders')">View Order History</button>
+      <button class="btn btn-outline" style="width:100%; margin-top:10px;" onclick="logout()">Logout</button>
+    </div>
+  `;
+}
+
+/* ---------- Owner: dashboard ---------- */
+function dashboardView() {
+  if (!state.myRestaurant) {
+    return `
+      <div class="card" style="padding:36px; max-width:520px; margin:0 auto;">
+        <h2 class="display" style="color:var(--forest); margin-bottom:6px;">Set up your restaurant</h2>
+        <p style="color:var(--gray); font-size:14px; margin-bottom:22px;">This is what customers will see when they browse PathToPlate.</p>
+        <div class="field"><label>Restaurant Name</label><input id="rName" placeholder="e.g. Spice Villa"></div>
+        <div class="field"><label>Address</label><input id="rAddress" placeholder="City, area"></div>
+        <div class="field"><label>Cuisine Type</label><input id="rCuisine" placeholder="e.g. North Indian"></div>
+        <button class="btn btn-primary" style="width:100%;" onclick="createRestaurant(document.getElementById('rName').value, document.getElementById('rAddress').value, document.getElementById('rCuisine').value)">Create Restaurant</button>
+      </div>
+    `;
+  }
+  const pendingCount = state.restaurantOrders.filter(o => !['delivered','cancelled'].includes(o.status)).length;
+  const revenue = state.restaurantOrders.filter(o => o.status === 'delivered').reduce((s,o) => s + o.totalAmount, 0);
+  return `
+    <div class="stat-grid">
+      <div class="card stat-card"><div class="label">Total Orders</div><div class="value">${state.restaurantOrders.length}</div></div>
+      <div class="card stat-card"><div class="label">Pending</div><div class="value">${pendingCount}</div></div>
+      <div class="card stat-card"><div class="label">Menu Items</div><div class="value">${state.menuItems.length}</div></div>
+      <div class="card stat-card"><div class="label">Revenue</div><div class="value">₹${revenue}</div></div>
+    </div>
+
+    <div class="card" style="padding:26px; margin-bottom:24px;">
+      <h3 class="display" style="color:var(--forest); font-size:20px;">${state.myRestaurant.name}</h3>
+      <p style="color:var(--gray); font-size:13px; margin-top:4px;">${state.myRestaurant.cuisineType||''} · ${state.myRestaurant.address||''}</p>
+    </div>
+
+    <div class="card" style="padding:26px; margin-bottom:24px;">
+      <h3 style="margin-bottom:16px;">Menu Management</h3>
+      ${state.menuItems.map(m => `
+        <div class="menu-item-card"><div style="font-weight:600;">${m.name}</div><span style="color:var(--orange-deep); font-weight:700;">₹${m.price}</span></div>
+      `).join('') || '<p style="color:var(--gray); font-size:14px;">No items yet.</p>'}
+      <div class="form-grid" style="margin-top:18px;">
+        <input id="miName" placeholder="Dish name">
+        <input id="miPrice" type="number" placeholder="Price">
+      </div>
+      <input id="miDesc" placeholder="Description (optional)" style="width:100%; padding:12px 14px; border-radius:12px; border:1.5px solid var(--border); margin-top:10px;">
+      <button class="btn btn-outline btn-sm" style="margin-top:12px;" onclick="addMenuItem(document.getElementById('miName').value, document.getElementById('miPrice').value, document.getElementById('miDesc').value)">Add Item</button>
+    </div>
+
+    <div class="card" style="padding:26px;">
+      <h3 style="margin-bottom:16px;">Incoming Orders <span style="color:#2D8C4E; font-size:12px; font-weight:500;">● live — updates every 5s</span></h3>
+      ${state.restaurantOrders.length === 0 ? '<p style="color:var(--gray); font-size:14px;">No orders yet.</p>' :
+        state.restaurantOrders.map(o => `
+          <div style="padding:16px 0; border-bottom:1px solid var(--border);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <strong>₹${o.totalAmount} — ${new Date(o.createdAt).toLocaleString()}</strong>
+              <span class="status-pill status-${o.status}">${o.status.replace(/_/g,' ')}</span>
+            </div>
+            <div style="font-size:13px; color:var(--gray); margin-bottom:10px;">Deliver to: ${o.deliveryAddress}</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" onclick='viewTracking(${JSON.stringify(o).replace(/'/g,"&apos;")})'>Track</button>
+              ${(NEXT_STATUS[o.status]||[]).map(next => `<button class="btn btn-sm ${next==='cancelled'?'btn-outline':'btn-dark'}" onclick="updateStatus('${o.id}','${next}')">Mark ${next.replace(/_/g,' ')}</button>`).join('')}
+            </div>
+          </div>
+        `).join('')
+      }
+    </div>
+  `;
+}
+
+function attachDynamicHandlers() { /* reserved for future imperative bindings */ }
+
+/* ---------- Init ---------- */
+render();
+checkHealth();
+startPolling();
+</script>
+</body>
+</html>
