@@ -1,50 +1,277 @@
-# Project 35 — Phase 2: Core Backend Setup
+# PathToPlate — Cloud-Powered Food Delivery Platform
 
-Node.js/Express backend with PostgreSQL (Sequelize), JWT auth, and basic
-Restaurant/MenuItem CRUD.
+A full-stack food delivery application: a Node.js/Express REST API backed by PostgreSQL, deployed on AWS EC2/RDS with asynchronous order notifications via SQS, plus a lightweight HTML/JS frontend client.
 
-## 1. Setup
+Built as **Project 35**, developed in phases — auth & core CRUD, order management, and (upcoming) real-time tracking.
+
+## Table of Contents
+
+- [Architecture](#architecture)
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Data Model](#data-model)
+- [Getting Started](#getting-started)
+- [Environment Variables](#environment-variables)
+- [API Reference](#api-reference)
+- [Order Status Lifecycle](#order-status-lifecycle)
+- [Deployment](#deployment)
+- [Testing Checklist](#testing-checklist)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Client
+        FE[pathtoplate-frontend.html]
+    end
+
+    subgraph "EC2 — Express API"
+        MW[Auth Middleware<br/>JWT verify]
+        RT[Routes]
+        CT[Controllers]
+        SV[SQS Service]
+        RT --> MW --> CT
+        CT --> SV
+    end
+
+    subgraph AWS
+        RDS[(RDS PostgreSQL)]
+        SQS[[SQS Queue]]
+    end
+
+    FE -- "HTTPS / REST + JWT" --> RT
+    CT -- "Sequelize ORM" --> RDS
+    SV -- "SendMessageCommand" --> SQS
+    SQS -.-> Worker[Downstream notification<br/>worker — Phase 4]
+
+    GH[GitHub Actions] -- "ssh + pm2 restart" --> EC2[(EC2 instance)]
+```
+
+**Request flow, end to end:**
+
+1. The frontend (or any HTTP client) calls the Express API over REST.
+2. Protected routes pass through `authMiddleware`, which verifies the JWT and attaches `{ id, role }` to `req.user`.
+3. Controllers talk to PostgreSQL through Sequelize models (`User`, `Restaurant`, `MenuItem`, `Order`, `OrderItem`).
+4. Placing an order writes `Order` + `OrderItem` rows in one flow, then fires an async, non-blocking message to SQS via `sqsService.js` — a queue failure never fails the order itself.
+5. On every push to `main`, GitHub Actions SSHes into the EC2 instance, pulls the latest code, reinstalls dependencies, and restarts the app under PM2.
+
+## Features
+
+- **Authentication** — JWT-based signup/login, bcrypt-hashed passwords, role support (`customer`, `restaurant`, `delivery`, `admin`)
+- **Restaurants** — Full CRUD, owner-scoped writes, public browsing
+- **Menus** — Full CRUD per restaurant, `isAvailable` flag to 86 an item without deleting it
+- **Orders** — Multi-item order placement with server-side total calculation, price-at-order snapshotting, enforced status-transition state machine, owner- and customer-scoped views
+- **Async notifications** — Order events pushed to AWS SQS without blocking the customer-facing request
+- **CI/CD** — GitHub Actions auto-deploys `main` to EC2 via SSH + PM2
+- **Frontend** — Single-page HTML/JS client that consumes the API directly
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Runtime | Node.js, Express 4 |
+| Database | PostgreSQL, accessed via Sequelize 6 (`pg` / `pg-hstore`) |
+| Auth | `jsonwebtoken` + `bcryptjs` |
+| Messaging | AWS SQS (`@aws-sdk/client-sqs`) |
+| Config | `dotenv` |
+| CORS | `cors` |
+| Dev tooling | `nodemon` |
+| Frontend | Static HTML + JavaScript |
+| Hosting | AWS EC2 (app) + AWS RDS (Postgres) |
+| CI/CD | GitHub Actions → SSH → PM2 |
+
+## Project Structure
+
+```
+project35-backend/
+├── .github/workflows/
+│   └── deploy.yml              # CI: SSH into EC2, git pull, npm install, pm2 restart
+├── src/
+│   ├── app.js                  # Express app, middleware, route mounting, health check
+│   ├── config/
+│   │   └── db.js               # Sequelize connection (Postgres over SSL, for RDS)
+│   ├── controllers/
+│   │   ├── authController.js
+│   │   ├── restaurantController.js
+│   │   ├── menuController.js
+│   │   └── orderController.js
+│   ├── middleware/
+│   │   └── authMiddleware.js   # JWT verification, attaches req.user
+│   ├── models/
+│   │   ├── User.js
+│   │   ├── Restaurant.js
+│   │   ├── MenuItem.js
+│   │   ├── Order.js
+│   │   └── OrderItem.js
+│   ├── routes/
+│   │   ├── authRoutes.js
+│   │   ├── restaurantRoutes.js
+│   │   ├── menuRoutes.js
+│   │   └── orderRoutes.js
+│   └── services/
+│       └── sqsService.js       # Publishes ORDER_PLACED events to SQS
+├── pathtoplate-frontend.html   # Standalone frontend client
+├── server.js                   # Entry point: connects DB, syncs models, starts server
+├── .env.example
+├── package.json
+└── README.md
+```
+
+## Data Model
+
+```mermaid
+erDiagram
+    USER ||--o{ RESTAURANT : owns
+    USER ||--o{ ORDER : places
+    RESTAURANT ||--o{ MENUITEM : lists
+    RESTAURANT ||--o{ ORDER : receives
+    ORDER ||--o{ ORDERITEM : contains
+    MENUITEM ||--o{ ORDERITEM : "ordered as"
+
+    USER {
+        uuid id PK
+        string name
+        string email UK
+        string password "bcrypt hash"
+        enum role "customer|restaurant|delivery|admin"
+    }
+    RESTAURANT {
+        uuid id PK
+        string name
+        string address
+        string cuisineType
+        string imageUrl
+        uuid ownerId FK
+    }
+    MENUITEM {
+        uuid id PK
+        string name
+        float price
+        string description
+        boolean isAvailable
+        uuid restaurantId FK
+    }
+    ORDER {
+        uuid id PK
+        uuid customerId FK
+        uuid restaurantId FK
+        enum status "placed|accepted|preparing|out_for_delivery|delivered|cancelled"
+        float totalAmount
+        string deliveryAddress
+    }
+    ORDERITEM {
+        uuid id PK
+        uuid orderId FK
+        uuid menuItemId FK
+        integer quantity
+        float priceAtOrder "price snapshot at order time"
+    }
+```
+
+All primary keys are UUIDs, and every model has `createdAt` / `updatedAt` timestamps managed by Sequelize. `OrderItem.priceAtOrder` snapshots the menu price at the moment of purchase, so later price changes never rewrite order history.
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js (LTS) and npm
+- A PostgreSQL database (e.g. an AWS RDS instance) — the connection is configured to use SSL, matching RDS defaults
+- An AWS account with an SQS queue (optional for local dev — see [Environment Variables](#environment-variables))
+
+### 1. Clone and install
 
 ```bash
+git clone https://github.com/Aarohij26/project35-backend.git
+cd project35-backend
 npm install
+```
+
+### 2. Configure environment
+
+```bash
 cp .env.example .env
 ```
 
-Edit `.env` with your real RDS endpoint, DB credentials, and a JWT secret.
+Fill in your real values (see next section for what each one does).
 
-## 2. Run
+### 3. Run the server
 
 ```bash
-npm run dev     # nodemon, auto-restarts on file changes
+npm run dev     # nodemon — auto-restarts on file changes
 # or
 npm start
 ```
 
-You should see:
+On success:
+
 ```
 Database connection established.
 Models synced.
 Server running on port 5000
 ```
 
-## 3. Test with Postman / curl
+> `server.js` calls `sequelize.sync({ alter: true })` on boot, so your tables stay in sync with the models automatically during development. Switch to real migrations before running this in production.
 
-**Signup**
+### 4. Run the frontend
+
+`pathtoplate-frontend.html` is a static file — open it directly in a browser, or serve it with any static file server, and point it at your running backend (default `http://localhost:5000`).
+
+### 5. Health check
+
+```bash
+curl http://localhost:5000/health
+# {"status":"ok"}
+```
+
+## Environment Variables
+
+| Variable | Required | Description |
+|---|---|---|
+| `DB_NAME` | Yes | PostgreSQL database name |
+| `DB_USER` | Yes | PostgreSQL username |
+| `DB_PASSWORD` | Yes | PostgreSQL password |
+| `DB_HOST` | Yes | Database host (e.g. your RDS endpoint) |
+| `DB_PORT` | No (default `5432`) | Database port |
+| `JWT_SECRET` | Yes | Secret used to sign/verify JWTs — use a long random string |
+| `PORT` | No (default `5000`) | Port the Express server listens on |
+| `AWS_REGION` | No (default `ap-south-1`) | Region of your SQS queue |
+| `SQS_QUEUE_URL` | No | SQS queue URL for order notifications — if unset, order placement still works and the app just logs a warning instead of failing |
+| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | No | Only needed if not using `aws configure` or an IAM role |
+
+## API Reference
+
+All protected routes require an `Authorization: Bearer <token>` header, obtained from `/api/auth/login` or `/api/auth/signup`.
+
+### Auth
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| POST | `/api/auth/signup` | Public | Create a user account |
+| POST | `/api/auth/login` | Public | Log in, returns a JWT |
+
 ```bash
 curl -X POST http://localhost:5000/api/auth/signup \
   -H "Content-Type: application/json" \
   -d '{"name":"Aarohi","email":"aarohi@example.com","password":"test1234","role":"restaurant"}'
-```
 
-**Login**
-```bash
 curl -X POST http://localhost:5000/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"aarohi@example.com","password":"test1234"}'
 ```
-Copy the `token` from the response.
 
-**Create a restaurant (protected route)**
+### Restaurants
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| GET | `/api/restaurants` | Public | List all restaurants |
+| GET | `/api/restaurants/:id` | Public | Get a single restaurant |
+| POST | `/api/restaurants` | Protected | Create a restaurant (owned by the caller) |
+| PUT | `/api/restaurants/:id` | Protected | Update a restaurant |
+| DELETE | `/api/restaurants/:id` | Protected | Delete a restaurant |
+
 ```bash
 curl -X POST http://localhost:5000/api/restaurants \
   -H "Content-Type: application/json" \
@@ -52,63 +279,31 @@ curl -X POST http://localhost:5000/api/restaurants \
   -d '{"name":"Spice Villa","address":"Dehradun","cuisineType":"North Indian"}'
 ```
 
-**Get all restaurants (public)**
-```bash
-curl http://localhost:5000/api/restaurants
-```
+### Menu
 
-**Add a menu item (protected, must own the restaurant)**
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| GET | `/api/menu/restaurant/:restaurantId` | Public | List a restaurant's menu |
+| POST | `/api/menu` | Protected | Add a menu item (must own the restaurant) |
+| PUT | `/api/menu/:id` | Protected | Update a menu item |
+| DELETE | `/api/menu/:id` | Protected | Delete a menu item |
+
 ```bash
 curl -X POST http://localhost:5000/api/menu \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <token>" \
-  -d '{"name":"Paneer Tikka","price":220,"restaurantId":"<restaurant-id-here>"}'
+  -d '{"name":"Paneer Tikka","price":220,"restaurantId":"<restaurant-id>"}'
 ```
 
-**Get a restaurant's menu (public)**
-```bash
-curl http://localhost:5000/api/menu/restaurant/<restaurant-id-here>
-```
+### Orders
 
-## Phase 2 checklist
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| POST | `/api/orders` | Protected | Place an order (as a customer) |
+| GET | `/api/orders/mine` | Protected | View your own order history |
+| GET | `/api/orders/restaurant/:restaurantId` | Protected | View incoming orders (as the owner) |
+| PUT | `/api/orders/:id/status` | Protected | Update an order's status (as the owner) |
 
-- [ ] RDS PostgreSQL instance created and reachable
-- [ ] `.env` filled in with real credentials
-- [ ] `npm run dev` connects and syncs models without errors
-- [ ] Signup + login return a valid JWT
-- [ ] Creating a restaurant works with a valid token
-- [ ] Creating a menu item under that restaurant works
-- [ ] Public GET routes (restaurants list, single restaurant, menu by restaurant) work without a token
-
-## What's next (Phase 4)
-
-Real-time order tracking with Socket.io, and Redis for caching + scaling
-Socket.io across multiple server instances.
-
----
-
-# Phase 3: Order Management APIs
-
-Adds Order + OrderItem models, order placement, status flow, and async
-restaurant notifications via AWS SQS.
-
-## Setup
-
-1. Create an SQS queue in AWS (Standard queue is fine to start).
-2. Copy its Queue URL into `.env` as `SQS_QUEUE_URL`, and set `AWS_REGION`
-   to match the queue's region.
-3. Make sure your AWS credentials are available - either via `aws configure`
-   locally, an IAM role (if running on EC2 later), or explicit
-   `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` in `.env`.
-4. `npm install` (pulls in `@aws-sdk/client-sqs`).
-
-If `SQS_QUEUE_URL` isn't set, order placement still works - the app just
-logs a warning and skips the queue step. Useful for local testing before
-AWS is wired up.
-
-## Test with curl
-
-**Place an order (as a customer)**
 ```bash
 curl -X POST http://localhost:5000/api/orders \
   -H "Content-Type: application/json" \
@@ -120,44 +315,84 @@ curl -X POST http://localhost:5000/api/orders \
       { "menuItemId": "<menu-item-id>", "quantity": 2 }
     ]
   }'
-```
 
-**View your own orders (as a customer)**
-```bash
-curl http://localhost:5000/api/orders/mine \
-  -H "Authorization: Bearer <customer-token>"
-```
-
-**View incoming orders for your restaurant (as the owner)**
-```bash
-curl http://localhost:5000/api/orders/restaurant/<restaurant-id> \
-  -H "Authorization: Bearer <owner-token>"
-```
-
-**Update an order's status (as the restaurant owner)**
-```bash
 curl -X PUT http://localhost:5000/api/orders/<order-id>/status \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <owner-token>" \
   -d '{"status":"accepted"}'
 ```
 
-Valid transitions: `placed → accepted → preparing → out_for_delivery → delivered`,
-and any state before `delivered` can move to `cancelled`. Skipping a step
-(e.g. `placed` straight to `delivered`) is rejected.
+### Health
 
-## Phase 3 checklist
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| GET | `/health` | Public | Liveness check, returns `{"status":"ok"}` |
 
-- [ ] SQS queue created, URL added to `.env`
+## Order Status Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> placed
+    placed --> accepted
+    accepted --> preparing
+    preparing --> out_for_delivery
+    out_for_delivery --> delivered
+    delivered --> [*]
+
+    placed --> cancelled
+    accepted --> cancelled
+    preparing --> cancelled
+    out_for_delivery --> cancelled
+```
+
+Status updates are validated server-side: any state before `delivered` may move to `cancelled`, but skipping a step forward (e.g. `placed` straight to `delivered`) is rejected. Only the restaurant owner can update status; a non-owner attempting it is rejected.
+
+When an order is placed, `orderController` also calls `sqsService.notifyRestaurantOfNewOrder()`, which publishes an `ORDER_PLACED` message (order ID, restaurant ID, customer ID, total, timestamp) to SQS. This is fire-and-forget from the customer's perspective — a queue failure is logged but never fails the order.
+
+## Deployment
+
+The included `.github/workflows/deploy.yml` runs on every push to `main`:
+
+1. SSHes into an EC2 instance using secrets (`EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`).
+2. `git pull origin main`
+3. `npm install`
+4. `pm2 restart project35`
+
+To set this up yourself:
+
+- Provision an EC2 instance, install Node.js, PM2, and clone the repo to `~/project35-backend`.
+- Start it once manually with `pm2 start server.js --name project35` so PM2 knows the process.
+- Point an RDS PostgreSQL instance's security group to allow inbound traffic from the EC2 instance.
+- Add `EC2_HOST`, `EC2_USER`, and `EC2_SSH_KEY` as repository secrets in GitHub.
+
+## Testing Checklist
+
+- [ ] RDS PostgreSQL instance created and reachable
+- [ ] `.env` filled in with real credentials
+- [ ] `npm run dev` connects and syncs models without errors
+- [ ] Signup + login return a valid JWT
+- [ ] Creating a restaurant works with a valid token
+- [ ] Creating a menu item under that restaurant works
+- [ ] Public GET routes work without a token
 - [ ] Placing an order calculates the total correctly from real menu prices
-- [ ] Order + OrderItems are created together (check the DB - both tables populated)
+- [ ] Order + OrderItems are created together in the database
 - [ ] A message appears in the SQS queue after placing an order
-- [ ] Customer can view their own order history
-- [ ] Restaurant owner can view incoming orders for their restaurant (and only their own)
-- [ ] Status update rejects invalid transitions (e.g. skipping steps)
-- [ ] Status update rejects requests from a non-owner
+- [ ] Customers can view their own order history
+- [ ] Restaurant owners can view only their own incoming orders
+- [ ] Invalid status transitions are rejected
+- [ ] Status updates from non-owners are rejected
 
-## What's next (Phase 4)
+## Roadmap
 
-Real-time order tracking with Socket.io, and Redis for caching + scaling
-Socket.io across multiple server instances.
+- **Real-time order tracking** with Socket.io
+- **Redis** for caching and scaling Socket.io across multiple server instances
+- Migrate from `sequelize.sync({ alter: true })` to versioned migrations for production safety
+- Restaurant image uploads to S3 (`Restaurant.imageUrl` is already modeled for this)
+
+## Contributing
+
+Issues and pull requests are welcome. Please open an issue first to discuss any significant change.
+
+## License
+
+No license specified yet — all rights reserved by the author unless stated otherwise.
