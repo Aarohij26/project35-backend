@@ -59,6 +59,8 @@ flowchart LR
 4. Placing an order writes `Order` + `OrderItem` rows in one flow, then fires an async, non-blocking message to SQS via `sqsService.js` — a queue failure never fails the order itself.
 5. On every push to `main`, GitHub Actions SSHes into the EC2 instance, pulls the latest code, reinstalls dependencies, and restarts the app under PM2.
 
+**Live deployment:** the backend currently runs on an EC2 instance at `13.126.199.186:5000`, which is also the default target baked into the frontend's API base URL field.
+
 ## Features
 
 - **Authentication** — JWT-based signup/login, bcrypt-hashed passwords, role support (`customer`, `restaurant`, `delivery`, `admin`)
@@ -202,13 +204,21 @@ There's no WebSocket yet (that's the Phase 4 Socket.io work below) — instead, 
 
 ### Configuring the API endpoint
 
-A small bar pinned to the top of the page lets you point the frontend at any backend instance without editing code — enter a base URL (e.g. `http://localhost:5000/api` for local dev, or your EC2 instance's URL for the deployed backend) and click **Set**. It pings `GET /health` to confirm connectivity and shows a connected/unreachable indicator.
+A small bar pinned to the top of the page lets you point the frontend at any backend instance without editing code — enter a base URL and click **Set**. It pings `GET /health` to confirm connectivity and shows a connected/unreachable indicator. The page ships with this pre-filled to the live deployment:
+
+```
+http://13.126.199.186:5000/api
+```
+
+Change it to `http://localhost:5000/api` only if you're running the backend locally instead of against the deployed EC2 instance.
 
 ### Running it
 
-Just open the HTML file in a browser — no build tools required. Set the API base URL to wherever your backend is running, and it's ready to use.
+Just open the HTML file in a browser — no build tools required. It's pre-configured to talk to the live backend at `http://13.126.199.186:5000/api`; only change the API base URL bar if you're pointing it at a different instance (e.g. one you're running locally).
 
 ## Getting Started
+
+The backend is already deployed and running on an EC2 instance at `13.126.199.186:5000` — the frontend points there by default, and the curl examples below use that live URL. Follow the steps in this section only if you want to run your own copy of the backend (locally or on new infrastructure); if you just want to use the app, open `pathtoplate-frontend.html` in a browser and skip ahead to [Frontend](#frontend).
 
 ### Prerequisites
 
@@ -249,16 +259,21 @@ Server running on port 5000
 ```
 
 > `server.js` calls `sequelize.sync({ alter: true })` on boot, so your tables stay in sync with the models automatically during development. Switch to real migrations before running this in production.
+>
+> This spins up a server on `http://localhost:5000` — separate from the live deployment at `13.126.199.186:5000`. If you want the frontend to hit your local copy instead, change the API base URL bar to `http://localhost:5000/api`.
 
 ### 4. Run the frontend
 
-`pathtoplate-frontend.html` is a static file — open it directly in a browser, or serve it with any static file server, and point it at your running backend (default `http://localhost:5000`).
+`pathtoplate-frontend.html` is a static file — open it directly in a browser. By default it points at the live deployment (`http://13.126.199.186:5000/api`); switch the API base URL bar at the top of the page to `http://localhost:5000/api` if you want it to talk to a locally running backend instead.
 
 ### 5. Health check
 
 ```bash
+# against the live deployment
+curl http://13.126.199.186:5000/health
+
+# or, if running locally
 curl http://localhost:5000/health
-# {"status":"ok"}
 ```
 
 ## Environment Variables
@@ -280,6 +295,8 @@ curl http://localhost:5000/health
 
 All protected routes require an `Authorization: Bearer <token>` header, obtained from `/api/auth/login` or `/api/auth/signup`.
 
+> The examples below use the live deployment (`http://13.126.199.186:5000`). Swap in `http://localhost:5000` if you're running the backend yourself.
+
 ### Auth
 
 | Method | Endpoint | Auth | Description |
@@ -288,11 +305,11 @@ All protected routes require an `Authorization: Bearer <token>` header, obtained
 | POST | `/api/auth/login` | Public | Log in, returns a JWT |
 
 ```bash
-curl -X POST http://localhost:5000/api/auth/signup \
+curl -X POST http://13.126.199.186:5000/api/auth/signup \
   -H "Content-Type: application/json" \
   -d '{"name":"Aarohi","email":"aarohi@example.com","password":"test1234","role":"restaurant"}'
 
-curl -X POST http://localhost:5000/api/auth/login \
+curl -X POST http://13.126.199.186:5000/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"aarohi@example.com","password":"test1234"}'
 ```
@@ -308,7 +325,7 @@ curl -X POST http://localhost:5000/api/auth/login \
 | DELETE | `/api/restaurants/:id` | Protected | Delete a restaurant |
 
 ```bash
-curl -X POST http://localhost:5000/api/restaurants \
+curl -X POST http://13.126.199.186:5000/api/restaurants \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <token>" \
   -d '{"name":"Spice Villa","address":"Dehradun","cuisineType":"North Indian"}'
@@ -324,7 +341,7 @@ curl -X POST http://localhost:5000/api/restaurants \
 | DELETE | `/api/menu/:id` | Protected | Delete a menu item |
 
 ```bash
-curl -X POST http://localhost:5000/api/menu \
+curl -X POST http://13.126.199.186:5000/api/menu \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <token>" \
   -d '{"name":"Paneer Tikka","price":220,"restaurantId":"<restaurant-id>"}'
@@ -340,7 +357,7 @@ curl -X POST http://localhost:5000/api/menu \
 | PUT | `/api/orders/:id/status` | Protected | Update an order's status (as the owner) |
 
 ```bash
-curl -X POST http://localhost:5000/api/orders \
+curl -X POST http://13.126.199.186:5000/api/orders \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <customer-token>" \
   -d '{
@@ -351,7 +368,7 @@ curl -X POST http://localhost:5000/api/orders \
     ]
   }'
 
-curl -X PUT http://localhost:5000/api/orders/<order-id>/status \
+curl -X PUT http://13.126.199.186:5000/api/orders/<order-id>/status \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <owner-token>" \
   -d '{"status":"accepted"}'
