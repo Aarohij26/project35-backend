@@ -11,6 +11,7 @@ Built as **Project 35**, developed in phases — auth & core CRUD, order managem
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Data Model](#data-model)
+- [Frontend](#frontend)
 - [Getting Started](#getting-started)
 - [Environment Variables](#environment-variables)
 - [API Reference](#api-reference)
@@ -25,7 +26,7 @@ Built as **Project 35**, developed in phases — auth & core CRUD, order managem
 ```mermaid
 flowchart LR
     subgraph Client
-        FE[pathtoplate-frontend.html]
+        FE["pathtoplate-frontend.html<br/>(vanilla JS SPA)"]
     end
 
     subgraph "EC2 — Express API"
@@ -66,7 +67,7 @@ flowchart LR
 - **Orders** — Multi-item order placement with server-side total calculation, price-at-order snapshotting, enforced status-transition state machine, owner- and customer-scoped views
 - **Async notifications** — Order events pushed to AWS SQS without blocking the customer-facing request
 - **CI/CD** — GitHub Actions auto-deploys `main` to EC2 via SSH + PM2
-- **Frontend** — Single-page HTML/JS client that consumes the API directly
+- **Frontend** — A single-file HTML/JS SPA with landing, auth, browse/menu/cart/checkout, live order tracking, and a restaurant owner dashboard, all talking to the API directly with polling-based live updates
 
 ## Tech Stack
 
@@ -172,6 +173,40 @@ erDiagram
 ```
 
 All primary keys are UUIDs, and every model has `createdAt` / `updatedAt` timestamps managed by Sequelize. `OrderItem.priceAtOrder` snapshots the menu price at the moment of purchase, so later price changes never rewrite order history.
+
+## Frontend
+
+`pathtoplate-frontend.html` is a self-contained single-page app — no build step, no framework, just vanilla JS rendering strings into a `#root` div and re-rendering on every state change. It's a full client for the API above, covering both the customer and restaurant-owner journeys.
+
+### Views
+
+| View | Role | Description |
+|---|---|---|
+| Landing | Public | Marketing page — hero, featured categories, popular restaurants, how-it-works, testimonials |
+| Login / Sign up | Public | Auth forms with client-side validation; sign-up lets the user pick `customer` or `restaurant` |
+| Browse | Customer | Restaurant grid pulled from `GET /api/restaurants` |
+| Menu | Customer | A restaurant's menu (`GET /api/menu/restaurant/:id`) with quantity steppers |
+| Cart | Customer | Slide-out drawer, delivery address field, checkout → `POST /api/orders` |
+| Orders | Customer | Order history (`GET /api/orders/mine`), click through to tracking |
+| Tracking | Both | Visual progress bar over the order status stages, or a cancelled state |
+| Profile | Customer | Basic account info and a shortcut to order history |
+| Dashboard | Restaurant owner | Restaurant setup, menu management, and a live incoming-orders panel with status-advance buttons |
+
+### State & data flow
+
+All UI state lives in one in-memory `state` object (auth token, current user, current page, restaurants, cart, etc.) — there's no router or component tree, just a `render()` function that re-stringifies the whole view based on `state.page`. API calls go through a single `api()` helper that attaches the JWT (`Authorization: Bearer <token>`) automatically once the user is logged in, and surfaces errors via a toast.
+
+### Live updates
+
+There's no WebSocket yet (that's the Phase 4 Socket.io work below) — instead, a 5-second `setInterval` poll refreshes whichever data the current view needs (`/orders/mine`, `/orders/restaurant/:id`), skipped while the user is actively typing in a field so it doesn't clobber input.
+
+### Configuring the API endpoint
+
+A small bar pinned to the top of the page lets you point the frontend at any backend instance without editing code — enter a base URL (e.g. `http://localhost:5000/api` for local dev, or your EC2 instance's URL for the deployed backend) and click **Set**. It pings `GET /health` to confirm connectivity and shows a connected/unreachable indicator.
+
+### Running it
+
+Just open the HTML file in a browser — no build tools required. Set the API base URL to wherever your backend is running, and it's ready to use.
 
 ## Getting Started
 
